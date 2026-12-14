@@ -23,6 +23,53 @@ function fit(a){
  if(a.width!==Math.round(w*d)||a.height!==Math.round(h*d)){a.width=Math.round(w*d);a.height=Math.round(h*d)}
  const ctx=a.getContext('2d');ctx.setTransform(d,0,0,d,0,0);const info={w,h,ctx,dpr:d};sizes.set(a,info);return info;
 }
+const inputRows=[
+ ['Spread',10,' USDT',1],['Book balance',1,'%',0],['Midpoint gap',20,' USDT',2],
+ ['Flow · 100ms',1,'%',0],['Flow · 1s',1,'%',0],['Flow · 5s',1,'%',0],
+ ['Move · 100ms',2,' bp',1],['Move · 1s',2,' bp',1],['Move · 5s',2,' bp',1],
+ ['Trades · 1s',1,'',0],['Trade age',1,' ms',0]
+].map(([name,divisor,unit,precision])=>{
+ const row=document.createElement('div'),title=document.createElement('span');
+ const chart=document.createElement('canvas'),value=document.createElement('span');
+ row.className='row';title.textContent=name;value.textContent='—';
+ chart.setAttribute('aria-hidden','true');row.append(title,chart,value);$('signals').append(row);
+ return {chart,value,divisor,unit,precision};
+});
+const readings=[];
+let inputsDirty=true;
+function updateInputs(packet){
+ const v=packet.inputs,t=packet.sampledAt;
+ if(!Number.isFinite(t)||!Array.isArray(v)||v.length!==inputRows.length||
+    !v.every(Number.isSafeInteger)||t<= (readings.at(-1)?.t||0))return;
+ readings.push({t,v});
+ while(readings.length>65 || readings[0].t<t-30000)readings.shift();
+ inputsDirty=true;
+}
+function paintInputs(){
+ const end=readings.at(-1)?.t;
+ for(const [i,{chart,value,divisor,unit,precision}] of inputRows.entries()){
+  const {ctx,w,h}=fit(chart);
+  ctx.clearRect(0,0,w,h);
+  if(!end){set(value,'—');continue}
+  const last=readings.at(-1).v[i];
+  set(value,i===10&&last>=10000?'≥10 s':fmt(last/divisor,precision)+unit);
+  const vs=readings.map(r=>r.v[i]),lo=Math.min(0,...vs),hi=Math.max(0,...vs);
+  const Y=v=>hi===lo?h/2:h-4-(h-8)*(v-lo)/(hi-lo);
+  ctx.strokeStyle=C.rim;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,Y(0));ctx.lineTo(w,Y(0));ctx.stroke();
+  ctx.strokeStyle=last>0?C.up:last<0?C.dn:C.hi;
+  ctx.lineWidth=1.7;ctx.lineJoin='round';ctx.beginPath();
+  let prior=0;
+  for(const {t,v} of readings){
+   const x=w-3-(end-t)*(w-6)/30000;
+   if(t-prior>1300)ctx.moveTo(x,Y(v[i]));else ctx.lineTo(x,Y(v[i]));
+   prior=t;
+  }
+  ctx.stroke();ctx.fillStyle=ctx.strokeStyle;
+  ctx.beginPath();ctx.arc(w-3,Y(last),2.7,0,Math.PI*2);ctx.fill();
+ }
+ inputsDirty=false;
+}
 const resize=new ResizeObserver(entries=>{
  for(const item of entries){
   const a=item.target,prev=sizes.get(a);
@@ -240,12 +287,12 @@ let candles=blank();
 function freshCandles(){
  clearRoll();candles=blank();view.hi=0;view.history=null;$('streak').replaceChildren();
  const row=archive.find(r=>r[0]===step);
- set('past',pc(row[1]/row[2]));set('pastsub',fmt(row[2])+' scored candles');set('length',step/1000+'s');
+ set('past',pc(row[1]/row[2]));set('pastsub',fmt(row[2])+' scored candles');for(const label of buttons('[data-period]'))set(label,step/1000+'s');
 }
 function reset(note){
- live=false;freshCandles();layoutDirty=true;
+ live=false;readings.length=0;inputsDirty=true;freshCandles();layoutDirty=true;
  $('waiting').hidden=false;set('waiting',note);set('state',note.startsWith('Connecting')?'Connecting':'Offline');$('lamp').className='';
- for(const id of ['mid','bid','ask','call','confidence','acc','sure','tick','events','trades','readout','outcome'])set(id,'—');
+ for(const id of ['mid','bid','ask','call','confidence','acc','sure','tick','events','trades'])set(id,'—');
  for(const id of ['accsub','suresub','ticksub'])set(id,'Awaiting live data');
  set('countdown','Waiting for quotes');set('locked','Lock · 50 ms before open');
  for(const a of [plot,historyPlot])a.getContext('2d').clearRect(0,0,a.width,a.height);
@@ -266,7 +313,7 @@ function redraw(d){
   candles.cur=cur;
  }else Object.assign(candles.cur,cur);
  candles.stats=st;candles.preview=pv;candles.nextLocked=d.nextLocked;
- set('events',fmt(d.quotes));set('trades',fmt(d.trades));
+ updateInputs(d);set('events',fmt(d.quotes));set('trades',fmt(d.trades));
  stat('acc',st.right,st.scored);stat('sure',st.sureRight,st.sure);stat('tick',d.hits,d.scored);
  set('mid',fmt(q.mid,2));set('bid',fmt(q.b,1));set('ask',fmt(q.a,1));
  const label=pv?pv.up?'Up':'Down':'—';
@@ -275,8 +322,6 @@ function redraw(d){
  const cls='big '+(pv?pv.up?'up':'dn':'');if($('call').className!==cls)$('call').className=cls;
  set('countdown',!q.warm?'Warming up':d.nextLocked?(pv?'Locked':'Skipped'):pv?pv.band+' score':'Stale quote');
  const l=cur.call;set('locked',l?'Current '+(l.up?'▲ Up':'▼ Down')+' · '+l.band:'No current call');
- set('readout',l?(l.up?'Up':'Down')+' · '+l.band:'Awaiting lock');
- set('outcome',st.scored?fmt(st.right)+' of '+fmt(st.scored)+' correct':'Awaiting results');
 }
 function disconnect(){
  seq++;clearTimeout(timer);const old=socket;socket=null;old?.close();
@@ -312,10 +357,10 @@ function retry(){
 }
 function showPage(id){
  clearRoll();tab=id;invalidate();for(let b of buttons('[data-page]')){const on=b.dataset.page===id;b.setAttribute('aria-pressed',on);$(b.dataset.page).hidden=!on}
- set('explain',id==='tape'?'Calls lock 50 ms before the open on the server. Flat candles are skipped.':id==='engine'?'Live totals start when the feed service starts.':'Recorded benchmarks · Live scores stay on the tape.')
+ set('explain',id==='tape'?'Calls lock 50 ms before open. Empty ticks (unchanged midpoint) and flat candles are excluded from accuracy.':id==='inputs'?'Flow measures net buying and selling. One bp equals 0.01%.':'Recorded benchmarks · Live scores stay on the tape.')
 }
 function look(v){mode=v;root.dataset.look=v;$('style').value=v;colors();invalidate()}
-const sequence=[['tape','Glass'],['engine','Terminal'],['tape','Terminal'],['study','Paper'],['engine','Glass'],['tape','Paper']];
+const sequence=[['tape','Glass'],['inputs','Terminal'],['tape','Terminal'],['study','Paper'],['inputs','Glass'],['tape','Paper']];
 function touring(on){
  tour=on;$('tour').setAttribute('aria-pressed',on);set('tourText',on?'Stop':'Tour');set('play',on?'Ⅱ':'▶');
  if(on){scene=0;tourAt=performance.now();showPage('tape');look('Glass')}
@@ -355,6 +400,7 @@ function frame(now){
   utcSecond=Math.floor(t/1000);set('utc',new Date(t).toISOString().slice(11,19)+' UTC')
  }
 
+ if(tab==='inputs'&&(inputsDirty||layoutDirty))paintInputs();
  if(layoutDirty){
   if(tab==='tape'){box=fit(plot);fit(historyPlot);fit($('orb'));view.history=null}
   layoutDirty=false;

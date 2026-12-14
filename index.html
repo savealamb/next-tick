@@ -4,15 +4,15 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://next-tick-btc-live.samshowcase.chatgpt.site wss://*.trycloudflare.com; media-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Next Tick · BTCUSDT live</title>
-<meta name="description" content="Watch a live model call BTCUSDT candles 50 ms before the open. Follow the live tape, inspect the model and compare its recorded results.">
+<meta name="description" content="Watch a live model call BTCUSDT candles 50 ms before the open. Follow the live tape, watch rounded market inputs and compare its recorded results.">
 <link rel="preload" href="tight.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="plex.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="screen.css?v=4"><script defer src="display.js?v=5"></script></head>
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="screen.css?v=6"><script defer src="display.js?v=6"></script></head>
 <body><canvas id="ribbon" aria-hidden="true"></canvas>
 <main>
 <header>
 <div class="brand"><svg width="35" height="28" viewBox="0 0 42 32" fill="currentColor" aria-hidden="true"><path d="M0 26 10 1h8L8 26zm12 5L22 6h8L20 31zm12-5L34 1h8L32 26z"/></svg>Next Tick</div>
-<nav aria-label="View"><button data-page="tape" aria-pressed="true">Live tape</button><button data-page="engine">Model</button><button data-page="study">Results</button></nav>
+<nav aria-label="View"><button data-page="tape" aria-pressed="true">Live tape</button><button data-page="inputs">Inputs</button><button data-page="study">Results</button></nav>
 <div class="tools"><button id="tour" title="Cycle through live views and styles" aria-pressed="false"><span id="play">▶</span> <span id="tourText">Tour</span></button>
 <label class="chooser"><i></i><select id="style" aria-label="Interface style"><option>Glass</option><option>Terminal</option><option>Paper</option></select></label>
 <button id="expand" title="Toggle fullscreen" aria-label="Toggle fullscreen"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 20 20"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg></button></div>
@@ -30,31 +30,31 @@
 <div class="legend"><span title="Direction only. The dashed candle shows the next call."><i class="ghost" aria-hidden="true"></i>Forecast</span><span><b class="up">▲</b><b class="dn">▼</b> Locked call</span><span><b class="hi">●</b> Correct</span><span>× &nbsp;Miss</span><span class="vol"><b class="up">▮</b><b class="dn">▮</b> Volume</span><span class="last">Recent calls</span><div id="streak"></div></div>
 </div>
 <div class="stats card">
-<div><span class="cap">Candle accuracy</span><strong id="acc">—</strong><small id="accsub">No scored candles yet</small></div>
-<div><span class="cap">Score ≥75%</span><strong id="sure">—</strong><small id="suresub">Higher-score calls</small></div>
-<div><span class="cap">Next tick</span><strong id="tick">—</strong><small id="ticksub">Previous quote → move</small></div>
-<div><span class="cap">Recorded <span id="length">1s</span></span><strong class="hi" id="past">—</strong><small id="pastsub"></small></div>
+<div><span class="cap">Candle accuracy</span><span class="period">Live · <b data-period>1s</b> candles</span><strong id="acc">—</strong><small id="accsub">No scored candles yet</small></div>
+<div><span class="cap">Score ≥75%</span><span class="period">Live · <b data-period>1s</b> candles</span><strong id="sure">—</strong><small id="suresub">Higher-score calls</small></div>
+<div><span class="cap">Next tick</span><span class="period">Live · quote to quote</span><strong id="tick">—</strong><small id="ticksub">Previous quote → move</small></div>
+<div><span class="cap">Recorded test</span><span class="period"><b data-period>1s</b> · 7–8 Dec 2026</span><strong class="hi" id="past">—</strong><small id="pastsub"></small></div>
 </div>
 </section>
-<section id="engine" class="view" hidden>
-<div class="card shell"><div class="title"><div><div class="cap hi">Live model</div><h1>How Next Tick works</h1></div>
+<section id="inputs" class="view" hidden>
+<div class="card shell">
+<div class="title"><div><div class="cap hi">BTCUSDT · live</div><h1>Market inputs</h1></div>
 <div class="meta"><span id="events">—</span> quotes <br><span id="trades">—</span> trades</div></div>
-<div class="steps">
-<article><div class="cap hi">01 · Measure</div><h2>Read the market</h2><p>Binance sends the best bid, best ask and trades for Bitcoin’s USDT perpetual contract. The chart shows their midpoint. The server measures order book pressure, trade flow and recent price changes.</p><strong>11 market signals</strong></article>
-<article><div class="cap hi">02 · Predict</div><h2>Lock the call</h2><p>A server runs logistic regression. It weights each signal, adds a baseline and converts the total into an up score. A score of 0.5 or above calls up. The call locks 50 ms before the open.</p><strong id="readout">—</strong></article>
-<article><div class="cap hi">03 · Check</div><h2>Score the result</h2><p>The server compares the candle’s opening and closing midpoints. It skips flat candles and calls based on stale quotes. Later trades cannot change a locked call.</p><strong id="outcome">—</strong></article>
-</div><p class="note">A tick measures the next change between consecutive quotes. A candle measures a whole interval. The two accuracy rates answer different questions.</p></div></section>
+<p class="rounding">Values are intentionally rounded for display. Each line uses its own scale.</p>
+<div class="cols cap"><span>Input</span><span>Last 30s</span><span>Rounded</span></div>
+<div id="signals"></div>
+</div></section>
 <section id="study" class="view" hidden>
 <div class="card shell">
 <div class="title"><div><div class="cap hi">Recorded test · 7–8 Dec 2026 UTC</div><h1>How far ahead?</h1></div><div class="meta">28 post-freeze files <br>50 ms candle lock</div></div>
-<div class="research"><div class="fact"><div class="cap">Next tick accuracy</div><div class="huge">91.8<span>%</span></div><p>1,954,233 of 2,127,746 midpoint moves called correctly from the previous quote.</p><hr><div class="cap">Median quote gap on a move</div><strong>14.97 μs</strong><p>93.2% arrived less than 1 ms apart.</p></div>
+<div class="research"><div class="fact"><div class="cap">Next tick accuracy</div><div class="huge">91.8<span>%</span></div><p>1,954,233 of 2,127,746 midpoint moves called correctly from the previous quote.</p><hr><div class="cap">Median quote gap on a move</div><strong>14.97 μs</strong><p>93.2% arrived less than 1 ms apart. Empty ticks are excluded.</p></div>
 <div class="compare"><div class="cap">Candle direction · correct / scored</div><div id="bars"></div><p>On one-second candles, a rule using only bid and ask sizes got 62.5% right. The model got 61.8%.</p></div></div>
 </div></section>
-<footer><span id="explain">Calls lock 50 ms before the open on the server. Flat candles are skipped.</span><div class="footlinks"><button id="info">Reading the tape</button></div></footer>
+<footer><span id="explain">Calls lock 50 ms before open. Empty ticks (unchanged midpoint) and flat candles are excluded from accuracy.</span><div class="footlinks"><button id="info">Reading the tape</button></div></footer>
 </main>
 <dialog id="help"><button id="close" aria-label="Close">×</button><div class="cap hi">BTCUSDT perpetual</div><h2>Reading the tape</h2>
 <p>Next Tick estimates the direction of Bitcoin’s bid–ask midpoint using Binance quotes and trades. The server runs the model. The browser displays the results. No account or orders are involved.</p>
-<h3>What is a weight?</h3><p>Each weight tells the model how strongly one signal should affect the result, and in which direction. Training set those weights using recorded examples. They stay fixed as new quotes arrive.</p><h3>Which prediction counts?</h3><p>The orb and dashed candle preview the next direction. The ghost’s height is symbolic. It gives no price target. The server locks it 50 ms before the open using its own receipt clock. The arrow below each candle shows its frozen direction. Network delay can make the call appear later on your screen.</p>
+<h3>Which prediction counts?</h3><p>The orb and dashed candle preview the next direction. The ghost’s height is symbolic. It gives no price target. The server locks it 50 ms before the open using its own receipt clock. The arrow below each candle shows its frozen direction. Network delay can make the call appear later on your screen.</p>
 <h3>What does the orb mean?</h3><p>One arrow means a standard score. Two mean a directional score of at least 75%. That score targets the next tick and does not give the probability of a correct candle prediction.</p>
-<h3>Which results are live?</h3><p>Live scores are shared across viewers and measured since the service started. Each interval keeps its own totals. Recorded results use 104,985,763 of the full archive’s 236,012,029 cleaned quotes and trades. The 28 test files were recorded after the model was frozen.</p></dialog>
+<h3>Which results are live?</h3><p>Live scores are shared across viewers. Only quotes that move the midpoint count toward next-tick accuracy. Candle accuracy excludes flat candles and skipped calls. The ≥75% group uses the same candle duration. Recorded results use 104,985,763 of the full archive’s 236,012,029 cleaned quotes and trades. The 28 test files were recorded after the model was frozen.</p></dialog>
 </body></html>

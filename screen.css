@@ -156,13 +156,24 @@ dialog h3{margin:18px 0 4px}dialog h2{margin-bottom:14px}
 @media(prefers-reduced-motion:no-preference){[data-look=Glass] #ribbon{animation:drift 2.2s cubic-bezier(.18,.68,.15,1) both}
 @keyframes drift{from{transform:scale(1.08) translateY(-2%);opacity:.45}to{transform:none;opacity:1}}}
 
-.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:36px 0}
-.steps article{display:flex;flex-direction:column;background:var(--fill);border:1px solid var(--rim);border-radius:var(--radius);padding:24px}
-.steps h2{font-size:29px;margin:20px 0 12px}
-.steps strong{font:600 24px var(--title);margin-top:auto;padding-top:26px}
-.steps p,dialog p,.note{font-size:16px}.steps p{padding-bottom:14px}
-#confidence{letter-spacing:-.1em;padding-right:.1em}
-@media(max-width:850px){.steps{grid-template-columns:1fr;gap:12px;margin:20px 0}.steps article{padding:18px}.steps h2{font-size:25px;margin:8px 0}.steps strong{padding-top:0;font-size:20px}}
-
 .legend .ghost{display:inline-block;vertical-align:-2px;width:8px;height:13px;margin-right:6px;border:1.5px dashed var(--hi);border-radius:2px;background:var(--fill)}
 @media(max-width:430px){.legend{flex-wrap:wrap;justify-content:space-between;gap:6px}.legend b{margin-right:1px}#streak{flex-basis:100%;max-width:100%;justify-content:space-between}}
+
+.period{display:block;color:var(--hi);font:600 14px/1.4 var(--title);margin-top:3px}
+.period b{font-weight:inherit}
+.stats strong{margin:5px 0}
+#inputs .rounding{font-size:14px;margin:12px 0 24px}
+#inputs .cols,#inputs .row{grid-template-columns:minmax(135px,1fr) minmax(0,3fr) 105px;gap:20px}
+#inputs .row{height:clamp(35px,4.9vh,54px)}
+#inputs .row span:last-child{font-variant-numeric:tabular-nums;color:var(--hi)}
+#inputs canvas{display:block}
+#inputs .cols span:nth-child(2){text-align:center}
+@media(max-width:800px){.period{font-size:13px}.stats .cap{letter-spacing:.7px}}
+@media(max-width:560px){
+ #inputs .cols,#inputs .row{grid-template-columns:104px minmax(0,1fr) 76px;gap:8px}
+ #inputs .rounding{font-size:13px;margin:10px 0 18px}
+ #inputs .row{height:37px}
+ .period{font-size:12px}.stats .cap{letter-spacing:.45px}
+ #inputs .title{display:block}#inputs .title .meta{display:flex}
+}
+@media(max-width:370px){.period{font-size:11px}.stats .cap{letter-spacing:.2px}#inputs .cols,#inputs .row{grid-template-columns:97px minmax(0,1fr) 70px;gap:4px}}
