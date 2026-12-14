@@ -68,8 +68,16 @@ function drawDial(el,v,t,large=false){
  curve(1,C.rim);if(s>0)curve(s,k);
  if(large){ctx.strokeStyle=C.dim;ctx.lineWidth=1;ctx.globalAlpha=.6;ctx.beginPath();for(let i=0;i<100;i++){let b=i*Math.PI/50,d=r*.9,e=d-(i%10?3:8);ctx.moveTo(x+d*Math.cos(b),y+d*Math.sin(b));ctx.lineTo(x+e*Math.cos(b),y+e*Math.sin(b))}ctx.stroke();ctx.globalAlpha=1}
 }
-const view={lo:0,hi:0,vol:1};
-  const drawChart = t => {
+const view={lo:0,hi:0,vol:1,roll:null};
+const easeUnit = v => {
+ const u = Math.min(1,Math.max(0,v));
+ return u*u*(3-2*u);
+};
+function clearRoll(){
+ view.roll=null;
+ historyPlot.style.transform='';
+}
+  const drawChart = (t, now=performance.now()) => {
     const cur = candles.cur;
     if (!cur || !box.w) return;
     const {ctx,w,h} = box;
@@ -81,6 +89,16 @@ const view={lo:0,hi:0,vol:1};
     const total = candles.list.length - startAt + 1, start = n - total;
     // Keep the preview lane separate from observed bars, price scaling and volume.
     const X = i => (start + i + .5) * slot;
+
+    // Only a consecutive server-confirmed call can carry over from the preview.
+    const roll = view.roll;
+    const u = roll ? Math.max(0,(now-roll.start)/roll.duration) : 1;
+    if (roll && u >= 1) clearRoll();
+    const sliding = u < 1;
+    const travel = sliding ? 1 - easeUnit(u/.91) : 0;
+    const laneX = dataW + ghostW / 2, openX = X(total-1);
+    const shift = (laneX-openX)*travel;
+    if (sliding) historyPlot.style.transform='translate3d('+(slot*travel)+'px,0,0)';
 
     let lo = Infinity, hi = -Infinity, vol = 1e-9, body = 0;
     for (let i = 0; i < total; i++) {
@@ -109,13 +127,13 @@ const view={lo:0,hi:0,vol:1};
     if(total === n) ctx.fillText(Math.round((n - 1) * step / 1000) + ' s ago', 0, h - 7);
 
     // the forming candle's slot: time sweeping across it, and the lock point near its right edge
-    const slotL = (n - 1) * slot, frac = Math.min(1, (t - cur.t0) / step), lockW = Math.max(2, slot * LEAD / step);
+    const slotL = (n - 1) * slot + shift, frac = Math.max(0, Math.min(1, (t - cur.t0) / step)), lockW = Math.max(2, slot * LEAD / step);
     ctx.fillStyle = C.fg; ctx.globalAlpha = .07; ctx.fillRect(slotL, top - 6, slot * frac, priceH + 12);
     ctx.fillStyle = C.accent; ctx.globalAlpha = candles.nextLocked ? .95 : .5; ctx.fillRect(slotL + slot - lockW, top - 6, lockW, priceH + 12);
     ctx.globalAlpha = 1;
 
-    const arrow = (ctx,x, y, up, strength, size) => {
-      ctx.fillStyle = up ? C.up : C.down; ctx.globalAlpha = Math.max(.14, .35 + .65 * strength);
+    const arrow = (ctx,x, y, up, strength, size, opacity = 1) => {
+      ctx.fillStyle = up ? C.up : C.down; ctx.globalAlpha = opacity * Math.max(.14, .35 + .65 * strength);
       ctx.beginPath();
       if (up) { ctx.moveTo(x, y - size); ctx.lineTo(x + size, y + size * .8); ctx.lineTo(x - size, y + size * .8); }
       else { ctx.moveTo(x, y + size); ctx.lineTo(x + size, y - size * .8); ctx.lineTo(x - size, y - size * .8); }
@@ -129,7 +147,7 @@ const view={lo:0,hi:0,vol:1};
       ctx.fillStyle = col;
       if (!c.done) { ctx.globalAlpha = .22; ctx.beginPath(); ctx.roundRect(x - bw / 2 - 3, yt - 3, bw + 6, bh + 6, 4); ctx.fill(); ctx.globalAlpha = 1; }   // glow without a blur
       ctx.beginPath(); ctx.roundRect(x - bw / 2, yt, bw, bh, Math.min(2.5, bh / 2)); ctx.fill();
-      if (c.call) { arrow(ctx,x, Y(c.l) + 11, c.call.up, c.verdict === 'flat' ? -.55 : (c.call.band==='High'?1:.45), c.verdict === 'flat' ? sz * .7 : sz); }
+      if (c.call && !(sliding && c === cur)) { arrow(ctx,x, Y(c.l) + 11, c.call.up, c.verdict === 'flat' ? -.55 : (c.call.band==='High'?1:.45), c.verdict === 'flat' ? sz * .7 : sz); }
       if (c.verdict === 'right') {
         const y = Y(c.h) - 10;
         ctx.fillStyle = C.accent; ctx.globalAlpha = .3; ctx.beginPath(); ctx.arc(x, y, sz + 2.5, 0, 7); ctx.fill();
@@ -151,29 +169,54 @@ const view={lo:0,hi:0,vol:1};
       for(let i=0; i<total-1; i++)bar(past,candles.list[startAt+i],i);
       view.history={bar:cur,lo:view.lo,hi:view.hi,vol:view.vol,style:C,box};
     }
-    bar(ctx,cur,total-1);
+    if (sliding && startAt > 0) {
+      ctx.save();ctx.translate(slot*travel,0);
+      bar(ctx,candles.list[startAt-1],-1);ctx.restore();
+    }
+    ctx.save();ctx.translate(shift,0);
+    bar(ctx,cur,total-1);ctx.restore();
 
-    // A direction-only glyph. Its height is in CSS pixels, never a price target.
+    // The outline is a direction cue with a height in pixels. Only the solid
+    // candle uses observed OHLC, including during the transition.
+    function outline(call,x,base,scale,alpha,locked) {
+      const dir = call.up ? -1 : 1, col = call.up ? C.up : C.down;
+      const width = Math.min(15, ghostW * .48) * (.68 + .32*scale);
+      const room = call.up ? base - top : top + priceH - base;
+      const height = scale * Math.max(9, Math.min(32, priceH * .14, room - 3));
+      const tip = base + dir * height;
+      if(alpha > .01) {
+        ctx.save();ctx.fillStyle = ctx.strokeStyle = col;
+        ctx.globalAlpha = alpha * (locked ? .42 : .2);
+        ctx.beginPath();ctx.roundRect(x-width/2,Math.min(tip,base),width,height,2.5);ctx.fill();
+        ctx.globalAlpha = alpha * (locked ? 1 : .88);ctx.lineWidth = 1.6;
+        ctx.setLineDash([3,2]);ctx.stroke();ctx.setLineDash([]);
+        ctx.beginPath();ctx.moveTo(x,tip);ctx.lineTo(x,tip+dir*5*scale);ctx.stroke();
+        ctx.restore();
+      }
+      return tip + dir * 9 * scale;
+    }
+    if (sliding) {
+      const x = openX+shift, base = Y(cur.o), call = cur.call;
+      const fold = easeUnit((u-.10)/.70), settle = easeUnit((u-.32)/.61);
+      const y = outline(call,x,base,1-fold,1-fold,true);
+      const markerY = y + (Y(cur.l)+11-y)*settle;
+      const strength = call.band==='High' ? 1 : .45;
+      const pulse = easeUnit((u-.42)/.27)*(1-easeUnit((u-.69)/.31));
+      ctx.save();ctx.fillStyle = call.up ? C.up : C.down;ctx.globalAlpha = pulse*.18;
+      ctx.beginPath();ctx.arc(x,markerY,sz+5*pulse,0,Math.PI*2);ctx.fill();ctx.restore();
+      arrow(ctx,x,markerY,call.up,1+(strength-1)*settle,4+(sz-4)*settle+pulse*.65);
+    }
     const call = candles.preview;
     if (call) {
-      const x = dataW + ghostW / 2, dir = call.up ? -1 : 1;
       const col = call.up ? C.up : C.down, locked = candles.nextLocked;
-      const width = Math.min(15, ghostW * .48);
-      const room = call.up ? tagY - top : top + priceH - tagY;
-      const height = Math.max(9, Math.min(32, priceH * .14, room - 3));
-      const tip = tagY + dir * height, y = Math.min(tip, tagY);
-      ctx.save();
-      ctx.fillStyle = ctx.strokeStyle = col;
-      ctx.globalAlpha = locked ? .13 : .055;
-      ctx.beginPath();ctx.roundRect(dataW + 2, top - 6, ghostW - 4, priceH + 12, 6);ctx.fill();
-      ctx.globalAlpha = locked ? .42 : .2;
-      ctx.beginPath();ctx.roundRect(x - width/2, y, width, height, 2.5);ctx.fill();
-      ctx.globalAlpha = locked ? 1 : .88;ctx.lineWidth = 1.6;
-      ctx.setLineDash([3, 2]);ctx.stroke();ctx.setLineDash([]);
-      ctx.beginPath();ctx.moveTo(x,tip);ctx.lineTo(x,tip + dir * 5);ctx.stroke();
-      arrow(ctx,x,tip + dir * 9,call.up,locked ? 1 : .78,4);
-      ctx.fillStyle = col;ctx.textAlign = 'center';
-      ctx.fillText(locked ? 'Locked' : 'Next', x, h - 7);
+      const enter = sliding ? easeUnit((u-.28)/.65) : 1;
+      ctx.save();ctx.fillStyle = col;
+      ctx.globalAlpha = enter*(locked ? .13 : .055);
+      ctx.beginPath();ctx.roundRect(dataW+2,top-6,ghostW-4,priceH+12,6);ctx.fill();
+      const y = outline(call,laneX,tagY,enter,enter,locked);
+      arrow(ctx,laneX,y,call.up,locked ? 1 : .78,4,enter);
+      ctx.globalAlpha = enter;ctx.fillStyle = col;ctx.textAlign = 'center';
+      ctx.fillText(locked ? 'Locked' : 'Next',laneX,h-7);
       ctx.restore();
     }
 
@@ -195,7 +238,7 @@ let socket=null,seq=0,timer,live=false,lastRx=0,tickAt=0,lastFrame=0;
 const blank=()=>({list:[],stats:{},cur:null,preview:null,nextLocked:false});
 let candles=blank();
 function freshCandles(){
- candles=blank();view.hi=0;view.history=null;$('streak').replaceChildren();
+ clearRoll();candles=blank();view.hi=0;view.history=null;$('streak').replaceChildren();
  const row=archive.find(r=>r[0]===step);
  set('past',pc(row[1]/row[2]));set('pastsub',fmt(row[2])+' scored candles');set('length',step/1000+'s');
 }
@@ -214,7 +257,14 @@ function redraw(d){
  if(d.list){
   candles.list=d.list;$('streak').replaceChildren();for(const c of d.list.slice(-31))closed(c)
  }
- if(newBar)candles.cur=cur;else Object.assign(candles.cur,cur);
+ if(newBar){
+  clearRoll();
+  if(!quiet && tab==='tape' && candles.cur && cur.t0===candles.cur.t0+step &&
+     cur.call && candles.preview?.up===cur.call.up && d.time-cur.t0<step*.35){
+   view.roll={start:performance.now(),duration:Math.min(320,step*.48)};
+  }
+  candles.cur=cur;
+ }else Object.assign(candles.cur,cur);
  candles.stats=st;candles.preview=pv;candles.nextLocked=d.nextLocked;
  set('events',fmt(d.quotes));set('trades',fmt(d.trades));
  stat('acc',st.right,st.scored);stat('sure',st.sureRight,st.sure);stat('tick',d.hits,d.scored);
@@ -261,7 +311,7 @@ function retry(){
  if(!document.hidden)timer=setTimeout(connect,2500)
 }
 function showPage(id){
- tab=id;invalidate();for(let b of buttons('[data-page]')){const on=b.dataset.page===id;b.setAttribute('aria-pressed',on);$(b.dataset.page).hidden=!on}
+ clearRoll();tab=id;invalidate();for(let b of buttons('[data-page]')){const on=b.dataset.page===id;b.setAttribute('aria-pressed',on);$(b.dataset.page).hidden=!on}
  set('explain',id==='tape'?'Calls lock 50 ms before the open on the server. Flat candles are skipped.':id==='engine'?'Live totals start when the feed service starts.':'Recorded benchmarks · Live scores stay on the tape.')
 }
 function look(v){mode=v;root.dataset.look=v;$('style').value=v;colors();invalidate()}
@@ -291,7 +341,10 @@ for(let [ms,correct,total] of archive){
 
 let utcSecond=-1;
 function frame(now){
- requestAnimationFrame(frame);if(document.hidden||now-lastFrame<31&&!layoutDirty)return;lastFrame=now;
+ requestAnimationFrame(frame);if(document.hidden)return;
+ // Use the display refresh rate during the handoff and throttle the idle chart.
+ if(!layoutDirty && now-lastFrame < (view.roll ? 7.5 : 31))return;
+ lastFrame=now;
  if(socket&&now-lastRx>(live?3500:12000))retry();
  const t=live?Math.min(tickAt+now-lastRx,candles.cur.t0+step):Date.now();
  if(tour){
@@ -307,7 +360,7 @@ function frame(now){
   layoutDirty=false;
  }
  if(tab==='tape'){
-  if(live&&candles.cur)drawChart(t);
+  if(live&&candles.cur)drawChart(t,now);
   drawDial($('orb'),candles.preview,quiet?0:now);
  }
  if(mode==='Glass'&&!lastRibbon){ribbon();lastRibbon=now}
