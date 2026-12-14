@@ -7,7 +7,7 @@
 <meta name="description" content="Watch a live model call BTCUSDT candles 50 ms before the open. Follow the live tape, inspect the model and compare its recorded results.">
 <link rel="preload" href="tight.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="plex.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="screen.css"><script defer src="display.js"></script></head>
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="screen.css?v=4"><script defer src="display.js?v=4"></script></head>
 <body><canvas id="ribbon" aria-hidden="true"></canvas>
 <main>
 <header>
@@ -26,8 +26,8 @@
 <div class="signal"><div class="orb"><canvas id="orb"></canvas><b id="confidence">—</b></div><div><div class="cap">Next candle</div><div class="big" id="call">—</div><div class="micro" id="countdown">Waiting for quotes</div></div></div>
 <div class="controls"><div class="switch" aria-label="Candle length" role="group"><button data-ms="500">0.5s</button><button data-ms="1000" aria-pressed="true">1s</button><button data-ms="5000">5s</button></div><div class="micro" id="locked">Lock · 50 ms before open</div></div>
 </div>
-<div class="plot"><canvas id="history" aria-hidden="true"></canvas><canvas id="plot" role="img" aria-label="Live midpoint candles, locked calls and buy and sell volume"></canvas><div id="waiting" class="notice">Connecting to the live feed…</div></div>
-<div class="legend"><span><b class="up">▲</b><b class="dn">▼</b> Locked call</span><span><b class="hi">●</b> Correct</span><span>× &nbsp;Miss</span><span class="vol"><b class="up">▮</b><b class="dn">▮</b> Volume</span><span class="last">Recent calls</span><div id="streak"></div></div>
+<div class="plot"><canvas id="history" aria-hidden="true"></canvas><canvas id="plot" role="img" aria-label="Live midpoint candles, a dashed next-candle forecast, locked calls and buy and sell volume"></canvas><div id="waiting" class="notice">Connecting to the live feed…</div></div>
+<div class="legend"><span title="Direction only. The dashed candle shows the next call."><i class="ghost" aria-hidden="true"></i>Forecast</span><span><b class="up">▲</b><b class="dn">▼</b> Locked call</span><span><b class="hi">●</b> Correct</span><span>× &nbsp;Miss</span><span class="vol"><b class="up">▮</b><b class="dn">▮</b> Volume</span><span class="last">Recent calls</span><div id="streak"></div></div>
 </div>
 <div class="stats card">
 <div><span class="cap">Candle accuracy</span><strong id="acc">—</strong><small id="accsub">No scored candles yet</small></div>
@@ -54,7 +54,7 @@
 </main>
 <dialog id="help"><button id="close" aria-label="Close">×</button><div class="cap hi">BTCUSDT perpetual</div><h2>Reading the tape</h2>
 <p>Next Tick estimates the direction of Bitcoin’s bid–ask midpoint using Binance quotes and trades. The server runs the model. The browser displays the results. No account or orders are involved.</p>
-<h3>What is a weight?</h3><p>Each weight tells the model how strongly one signal should affect the result, and in which direction. Training set those weights using recorded examples. They stay fixed as new quotes arrive.</p><h3>Which prediction counts?</h3><p>The orb previews the next call. The server locks it 50 ms before the open using its own receipt clock. The arrow below each candle shows its frozen direction. Network delay can make the call appear later on your screen.</p>
+<h3>What is a weight?</h3><p>Each weight tells the model how strongly one signal should affect the result, and in which direction. Training set those weights using recorded examples. They stay fixed as new quotes arrive.</p><h3>Which prediction counts?</h3><p>The orb and dashed candle preview the next direction. The ghost’s height is symbolic. It gives no price target. The server locks it 50 ms before the open using its own receipt clock. The arrow below each candle shows its frozen direction. Network delay can make the call appear later on your screen.</p>
 <h3>What does the orb mean?</h3><p>One arrow means a standard score. Two mean a directional score of at least 75%. That score targets the next tick and does not give the probability of a correct candle prediction.</p>
 <h3>Which results are live?</h3><p>Live scores are shared across viewers and measured since the service started. Each interval keeps its own totals. Recorded results use 104,985,763 of the full archive’s 236,012,029 cleaned quotes and trades. The 28 test files were recorded after the model was frozen.</p></dialog>
 </body></html>

@@ -75,10 +75,11 @@ const view={lo:0,hi:0,vol:1};
     const {ctx,w,h} = box;
     ctx.setTransform(box.dpr, 0, 0, box.dpr, 0, 0); ctx.clearRect(0, 0, w, h);
     const padR = cur.c >= 100000 ? 83 : 74, top = 16, flowH = 44, priceH = h - top - flowH - 46, flowMid = top + priceH + 22 + flowH / 2;
-    const pw = w - padR, n = Math.max(14, Math.min(75, Math.floor(pw / 15), Math.max(16, candles.list.length + 4))), slot = pw / n, bw = Math.max(3, slot * .62);
+    const pw = w - padR, ghostW = w < 450 ? 26 : 34, dataW = pw - ghostW;
+    const n = Math.max(14, Math.min(75, Math.floor(dataW / 15), Math.max(16, candles.list.length + 4))), slot = dataW / n, bw = Math.max(3, slot * .62);
     const startAt = Math.max(0, candles.list.length - (n - 1));
     const total = candles.list.length - startAt + 1, start = n - total;
-    // The rightmost slot belongs to the current candle. All bars use observed midpoints.
+    // Keep the preview lane separate from observed bars, price scaling and volume.
     const X = i => (start + i + .5) * slot;
 
     let lo = Infinity, hi = -Infinity, vol = 1e-9, body = 0;
@@ -151,6 +152,30 @@ const view={lo:0,hi:0,vol:1};
       view.history={bar:cur,lo:view.lo,hi:view.hi,vol:view.vol,style:C,box};
     }
     bar(ctx,cur,total-1);
+
+    // A direction-only glyph. Its height is in CSS pixels, never a price target.
+    const call = candles.preview;
+    if (call) {
+      const x = dataW + ghostW / 2, dir = call.up ? -1 : 1;
+      const col = call.up ? C.up : C.down, locked = candles.nextLocked;
+      const width = Math.min(15, ghostW * .48);
+      const room = call.up ? tagY - top : top + priceH - tagY;
+      const height = Math.max(9, Math.min(32, priceH * .14, room - 3));
+      const tip = tagY + dir * height, y = Math.min(tip, tagY);
+      ctx.save();
+      ctx.fillStyle = ctx.strokeStyle = col;
+      ctx.globalAlpha = locked ? .13 : .055;
+      ctx.beginPath();ctx.roundRect(dataW + 2, top - 6, ghostW - 4, priceH + 12, 6);ctx.fill();
+      ctx.globalAlpha = locked ? .42 : .2;
+      ctx.beginPath();ctx.roundRect(x - width/2, y, width, height, 2.5);ctx.fill();
+      ctx.globalAlpha = locked ? 1 : .88;ctx.lineWidth = 1.6;
+      ctx.setLineDash([3, 2]);ctx.stroke();ctx.setLineDash([]);
+      ctx.beginPath();ctx.moveTo(x,tip);ctx.lineTo(x,tip + dir * 5);ctx.stroke();
+      arrow(ctx,x,tip + dir * 9,call.up,locked ? 1 : .78,4);
+      ctx.fillStyle = col;ctx.textAlign = 'center';
+      ctx.fillText(locked ? 'Locked' : 'Next', x, h - 7);
+      ctx.restore();
+    }
 
     // live price tag
     ctx.strokeStyle = C.accent; ctx.globalAlpha = .55; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(0, Math.round(tagY) + .5); ctx.lineTo(pw, Math.round(tagY) + .5); ctx.stroke(); ctx.setLineDash([]);

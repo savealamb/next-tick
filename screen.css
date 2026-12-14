@@ -163,3 +163,6 @@ dialog h3{margin:18px 0 4px}dialog h2{margin-bottom:14px}
 .steps p,dialog p,.note{font-size:16px}.steps p{padding-bottom:14px}
 #confidence{letter-spacing:-.1em;padding-right:.1em}
 @media(max-width:850px){.steps{grid-template-columns:1fr;gap:12px;margin:20px 0}.steps article{padding:18px}.steps h2{font-size:25px;margin:8px 0}.steps strong{padding-top:0;font-size:20px}}
+
+.legend .ghost{display:inline-block;vertical-align:-2px;width:8px;height:13px;margin-right:6px;border:1.5px dashed var(--hi);border-radius:2px;background:var(--fill)}
+@media(max-width:430px){.legend{flex-wrap:wrap;justify-content:space-between;gap:6px}.legend b{margin-right:1px}#streak{flex-basis:100%;max-width:100%;justify-content:space-between}}
